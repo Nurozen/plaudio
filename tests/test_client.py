@@ -180,3 +180,17 @@ def test_blocked_commands_never_leave_the_host():
     with pytest.raises(BlockedCommand):
         check_outgoing(b"\x02\x00\x00\x00")
     check_outgoing(p.build_command(26, b"\x00" * 9))
+
+
+def test_is_plaud_accepts_manufacturer_data_without_name():
+    """macOS CoreBluetooth scan results often have no local name; identify by company 0x005D."""
+    adv_data = {0x005D: bytes.fromhex("5d000271030456070401088810b3025458911944140004d4e2f21d0101")}
+    adv = SimpleNamespace(local_name=None, manufacturer_data=adv_data)
+    dev = SimpleNamespace(name=None)
+    assert client_mod._is_plaud(dev, adv) is True
+    # a random BLE device with another company id and no name is still ignored
+    other = SimpleNamespace(local_name=None, manufacturer_data={0x004C: b"\x01\x02"})
+    assert client_mod._is_plaud(dev, other) is False
+    # name-based detection keeps working for Android/Linux, even without manufacturer data
+    named = SimpleNamespace(local_name="Plaud Note Pro", manufacturer_data={})
+    assert client_mod._is_plaud(dev, named) is True

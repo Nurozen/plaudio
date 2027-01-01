@@ -56,6 +56,10 @@ def _parse_adv(adv: AdvertisementData) -> p.Advertisement | None:
 
 
 def _is_plaud(device: BLEDevice, adv: AdvertisementData) -> bool:
+    # macOS (CoreBluetooth) often omits the local name in scan results; the
+    # Plaud manufacturer data (company 0x005D) is the reliable identifier.
+    if p.COMPANY_ID in (adv.manufacturer_data or {}):
+        return _parse_adv(adv) is not None
     return (adv.local_name or device.name or "").startswith("Plaud")
 
 
