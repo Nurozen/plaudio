@@ -294,7 +294,8 @@ the body can be decrypted incrementally while a live sync is still running.
 ## 11. Never send
 
 These commands are believed to be destructive, irreversible, or to end the connection.
-plaudio refuses to build or send them. None of them has been tested, on purpose.
+plaudio refuses to build or send them. None of them has been tested, on purpose
+(except cmd 5, see section 12).
 **[unverified]**
 
 | cmd | What |
@@ -321,3 +322,27 @@ websocket URL), 61 (statistics sync), 101 (throughput test), 143 (log dump).
 
 plaudio's own allowlist: pre-handshake `0xFE10` and `0xFE12`, then commands 1, 3, 4, 9, 20,
 23, 26, 28 and 29. Every outgoing frame is also checked against the blocklist above.
+
+## 12. Depair (cmd 5) — observed on a Note Pro
+
+Observed on a Note Pro (project 881, protocol 20, firmware V66567) on 2027-01-01. Unlike the
+other blocked commands in section 11, cmd 5 was exercised on purpose.
+
+Request: `[type 1][cmd 5][clear u8]` — `clear = 0` clears the binding (stored bind token and
+user RSA key) and settings, keeps recordings; `clear = 1` erases all data (device reports
+0 recordings and the full capacity free afterwards). **[observed]**
+
+- cmd 5 is accepted both **before the handshake** (after the RSA key exchange, no token
+  needed) and after it. **[observed]**
+- A few seconds after cmd 5 the link drops and the device reboots; it advertises again about
+  5 s later with the same serial and protocol. **[observed]**
+- The next key exchange is accepted with the same sn-sign and public key: the device answers
+  `0xFE11` again (it forgot the stored user key) and accepts our `0xFE12`. **[observed]**
+- **The first handshake (cmd 1) after a depair binds the device to whatever 32-char token it
+  carries.** Handshakes with a different token afterwards got **no reply at all** (silence
+  until timeout, not status 1). **[observed]**
+- Re-binding to the previous account works the same way: cmd 5, then cmd 1 with the old
+  token, returns status 0 and the cloud device list still shows the device. **[observed]**
+
+This is the only supported way to move a Note Pro between accounts (the official SDK's
+"unbind" is cloud unbind plus a BLE depair).
